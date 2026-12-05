@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Load Test Bot — Config</title>
+<style>
+  :root { --blue:#1a73e8; --dark:#111; --orange:#e8890c; --red:#d93025; }
+  * { box-sizing:border-box; font-family:system-ui,Segoe UI,Arial,sans-serif; }
+  body { background:#f1f3f6; margin:0; padding:24px; }
+  .card { background:#fff; border-radius:10px; padding:24px 28px; max-width:640px; margin:0 auto 20px; box-shadow:0 1px 4px rgba(0,0,0,.12); }
+  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:16px; margin:0 0 6px; }
+  .tabs { max-width:640px; margin:0 auto 16px; display:flex; gap:8px; }
+  .tabs button { flex:1; padding:10px; border:1px solid #ccc; background:#fff; border-radius:8px; cursor:pointer; font-weight:600; }
+  .tabs button.active { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .desc { color:#5f6368; font-size:13px; margin:2px 0 10px; }
+  .label { font-weight:600; font-size:14px; margin-top:14px; }
+  input[type=text], input[type=url], select { width:100%; padding:9px 10px; border:1px solid #ccc; border-radius:6px; font-size:14px; margin-top:4px; }
+  .url-row { margin-bottom:8px; }
+  .radio-row { display:flex; align-items:flex-start; gap:10px; margin-top:8px; }
+  .radio-row small { display:block; color:#5f6368; }
+  .preview { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:10px; }
+  .preview div span { display:block; font-size:11px; color:#5f6368; }
+  .preview div b { font-size:14px; word-break:break-all; }
+  .btns { margin-top:20px; display:flex; gap:10px; }
+  button.primary { background:var(--blue); color:#fff; border:none; padding:10px 18px; border-radius:6px; font-weight:600; cursor:pointer; }
+  button.dark { background:var(--dark); color:#fff; border:none; padding:10px 18px; border-radius:6px; cursor:pointer; }
+  button.close { background:#fff; color:var(--red); border:1px solid var(--red); padding:10px 18px; border-radius:6px; font-weight:600; cursor:pointer; }
+  .status-ok { color:#188038; font-weight:700; } .status-none { color:var(--orange); font-weight:700; }
+  .hint { color:var(--blue); font-size:13px; } .example { color:var(--orange); font-size:13px; }
+  .msg { margin-top:12px; font-size:13px; min-height:16px; }
+  .err { color:var(--red); } .good { color:#188038; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  td,th { border:1px solid #e0e0e0; padding:6px 8px; text-align:left; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+
+<div class="tabs">
+  <button id="tab-main" class="active" onclick="showTab('main')">Main Config</button>
+  <button id="tab-proxy" onclick="showTab('proxy')">Geo Proxy</button>
+</div>
+
+<!-- ============ MAIN CONFIG PAGE ============ -->
+<div class="card" id="page-main">
+  <h1>Load Test Bot</h1>
+  <p class="desc">Only use URLs you own or are authorized to test.</p>
+
+  <h2>Target URLs</h2>
+  <p class="desc">The webpages this bot will open and interact with. Up to 5, each must start with https://</p>
+  <div id="url-rows"></div>
+
+  <h2 style="margin-top:18px">Browser Count</h2>
+  <p class="desc">How many Chrome windows to open simultaneously. Range: 1 – 10</p>
+  <select id="browser-count"></select>
+
+  <h2 style="margin-top:18px">Run Mode</h2>
+  <div class="radio-row">
+    <input type="radio" name="runmode" id="mode-once" value="run_once">
+    <label for="mode-once"><b>Run Once</b><small>— one batch then stop</small></label>
+  </div>
+  <div class="radio-row">
+    <input type="radio" name="runmode" id="mode-loop" value="loop_mode">
+    <label for="mode-loop"><b>Loop Mode</b><small>— keeps running until you stop it</small></label>
+  </div>
+
+  <div class="btns">
+    <button class="primary" onclick="applyConfig()">Apply Changes</button>
+    <button class="dark" onclick="reloadConfig()">Reload</button>
+  </div>
+  <div class="btns">
+    <button class="primary" onclick="startRun()">Start Run</button>
+    <button class="close" onclick="stopRun()">Stop Run</button>
+  </div>
+  <div class="msg" id="main-msg"></div>
+
+  <h2 style="margin-top:18px">Live Status</h2>
+  <table id="status-table"><thead><tr>
+    <th>Scope</th><th>Sent</th><th>OK</th><th>Errors</th><th>avg ms</th><th>max ms</th>
+  </tr></thead><tbody></tbody></table>
+</div>
+
+<!-- ============ GEO PROXY PAGE ============ -->
+<div class="card hidden" id="page-proxy">
+  <h1>Geo Proxy</h1>
+  <p class="desc">Route the load test through a proxy so it originates from another country, and compare performance per country.</p>
+
+  <h2>Current Proxy Status</h2>
+  <p id="proxy-status" class="status-none">✕ No proxy configured</p>
+  <p class="desc" id="proxy-detail"></p>
+
+  <h2 style="margin-top:18px">Paste Your Proxy</h2>
+  <p class="hint">Format: host : port : username : password</p>
+  <p class="example">Example: 195.40.142.114:5334:djusmtzn:se8cbfn13fg2</p>
+  <div class="label"><input type="text" id="proxy-string" placeholder="Paste proxy string here:"></div>
+  <div class="label">Country label</div>
+  <input type="text" id="proxy-country" placeholder="e.g. Germany">
+
+  <h2 style="margin-top:18px">Live Preview</h2>
+  <div class="preview">
+    <div><span>Host</span><b id="pv-host">—</b></div>
+    <div><span>Port</span><b id="pv-port">—</b></div>
+    <div><span>Username</span><b id="pv-user">—</b></div>
+    <div><span>Password</span><b id="pv-pass">—</b></div>
+  </div>
+
+  <div class="btns">
+    <button class="primary" onclick="applyProxy()">Apply Changes</button>
+    <button class="dark" onclick="reloadProxy()">Reload</button>
+    <button class="close" onclick="clearProxy()">✕ Remove Proxy</button>
+  </div>
+  <div class="msg" id="proxy-msg"></div>
+  <p class="desc">Passwords are stored locally in config.json and never sent to the model.</p>
+</div>
+
+<script>
+const URLS = 5;
+function showTab(t) {
+  document.getElementById('page-main').classList.toggle('hidden', t !== 'main');
+  document.getElementById('page-proxy').classList.toggle('hidden', t !== 'proxy');
+  document.getElementById('tab-main').classList.toggle('active', t === 'main');
+  document.getElementById('tab-proxy').classList.toggle('active', t === 'proxy');
+  if (t === 'main') { reloadConfig(); refreshStatus(); } else { reloadProxy(); }
+}
+function msg(id, text, ok) {
+  const el = document.getElementById(id);
+  el.textContent = text; el.className = 'msg ' + (ok ? 'good' : 'err');
+}
+async function api(path, body) {
+  const opts = body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {};
+  const r = await fetch(path, opts);
+  return r.json();
+}
+// ---- main config ----
+function buildUrlRows(urls) {
+  const wrap = document.getElementById('url-rows'); wrap.innerHTML = '';
+  for (let i = 0; i < URLS; i++) {
+    const div = document.createElement('div'); div.className = 'url-row';
+    div.innerHTML = `<input type="url" id="url-${i}" placeholder="https://your-site-${i+1}.example.com">`;
+    wrap.appendChild(div);
+    if (urls && urls[i]) document.getElementById(`url-${i}`).value = urls[i];
+  }
+}
+async function reloadConfig() {
+  const d = await api('/api/config');
+  const c = d.config || {};
+  buildUrlRows(c.target_urls);
+  const sel = document.getElementById('browser-count');
+  sel.innerHTML = Array.from({length:10}, (_,i)=>`<option value="${i+1}">${i+1}</option>`).join('');
+  sel.value = Math.min(Math.max(c.browser_count || 3, 1), 10);
+  const mode = c.run_mode === 'loop_mode' ? 'mode-loop' : 'mode-once';
+  document.getElementById(mode).checked = true;
+}
+async function applyConfig() {
+  const urls = [];
+  for (let i = 0; i < URLS; i++) {
+    const v = document.getElementById(`url-${i}`).value.trim();
+    if (v) urls.push(v);
+  }
+  const bad = urls.filter(u => !u.startsWith('https://'));
+  if (bad.length) return msg('main-msg', 'Every URL must start with https:// : ' + bad.join(', '), false);
+  if (!urls.length) return msg('main-msg', 'Enter at least one target URL.', false);
+  const d = await api('/api/config', {
+    target_urls: urls,
+    browser_count: parseInt(document.getElementById('browser-count').value, 10),
+    run_mode: document.getElementById('mode-loop').checked ? 'loop_mode' : 'run_once',
+  });
+  d.ok ? msg('main-msg', '✔ Config saved: ' + urls.length + ' URL(s), ' + d.saved.browser_count + ' browser(s), ' + d.saved.run_mode, true)
+       : msg('main-msg', d.error || 'Save failed', false);
+}
+async function startRun() { const d = await api('/api/start', {}); msg('main-msg', d.ok ? '✔ Run started' : d.error, d.ok); if (d.ok) refreshStatus(); }
+async function stopRun()  { const d = await api('/api/stop', {});  msg('main-msg', d.ok ? '■ Stopping run…' : d.error, d.ok); }
+async function refreshStatus() {
+  const d = await api('/api/status');
+  const tb = document.querySelector('#status-table tbody'); tb.innerHTML = '';
+  const rows = [];
+  const t = d.totals || {};
+  rows.push(['TOTAL', t.requests_sent||0, t.success||0, t.errors||0, t.avg_ms??'—', t.max_ms??'—']);
+  for (const [url, s] of Object.entries(d.per_url || {})) rows.push([url, s.requests_sent, s.success, s.errors, s.avg_ms??'—', s.max_ms??'—']);
+  for (const [c, s] of Object.entries(d.per_country || {})) rows.push(['🌍 ' + c, s.requests_sent, s.success, s.errors, s.avg_ms??'—', s.max_ms??'—']);
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = r.map(x => `<td>${x}</td>`).join('');
+    tb.appendChild(tr);
+  }
+  const head = d.running ? '🟢 RUNNING (' + d.run_mode + ', ' + d.batches_completed + ' batch(es))' : '⚪ Not running';
+  document.getElementById('status-table').insertAdjacentHTML('beforebegin', '');
+  document.querySelector('#page-main h1').textContent = 'Load Test Bot — ' + head;
+}
+// ---- proxy page ----
+function parseProxy(str) {
+  const parts = (str || '').split(':').map(s => s.trim());
+  if (parts.length !== 4 || !parts[0] || !/^\d+$/.test(parts[1])) return null;
+  return {host: parts[0], port: parts[1], username: parts[2], password: parts[3]};
+}
+async function reloadProxy() {
+  const d = await api('/api/config');
+  const p = (d.config.proxies || [])[0];
+  const st = document.getElementById('proxy-status');
+  if (p) {
+    st.textContent = '✔ Proxy configured'; st.className = 'status-ok';
+    document.getElementById('proxy-detail').textContent = p.host + ':' + p.port + ' (user: ' + p.username + ') — ' + (p.country || 'unknown');
+    document.getElementById('proxy-string').value = p.host + ':' + p.port + ':' + p.username + ':********';
+  } else {
+    st.textContent = '✕ No proxy configured'; st.className = 'status-none';
+    document.getElementById('proxy-detail').textContent = '';
+    document.getElementById('proxy-string').value = '';
+  }
+  updatePreview();
+}
+function updatePreview() {
+  const p = parseProxy(document.getElementById('proxy-string').value);
+  const set = (id, v) => document.getElementById(id).textContent = v || '—';
+  if (p) { set('pv-host', p.host); set('pv-port', p.port); set('pv-user', p.username); set('pv-pass', '•'.repeat(8)); }
+  else { ['pv-host','pv-port','pv-user','pv-pass'].forEach(id => set(id, '')); }
+}
+document.getElementById('proxy-string').addEventListener('input', updatePreview);
+async function applyProxy() {
+  const raw = document.getElementById('proxy-string').value.trim();
+  if (raw.endsWith(':********')) return msg('proxy-msg', 'Paste the real proxy string (with password) to update.', false);
+  const p = parseProxy(raw);
+  if (!p) return msg('proxy-msg', 'Format must be host:port:username:password', false);
+  const country = document.getElementById('proxy-country').value.trim() || 'unknown';
+  const d = await api('/api/proxy', {proxy: p, country});
+  d.ok ? msg('proxy-msg', '✔ Proxy saved — ' + p.host + ':' + p.port + ' (' + country + ')', true)
+       : msg('proxy-msg', d.error || 'Save failed', false);
+  reloadProxy();
+}
+async function clearProxy() {
+  const d = await api('/api/proxy', {proxy: null, country: ''});
+  d.ok ? msg('proxy-msg', '✔ Proxy removed — traffic will go direct.', true) : msg('proxy-msg', d.error || 'Failed', false);
+  reloadProxy();
+}
+reloadConfig(); refreshStatus(); setInterval(refreshStatus, 5000);
+</script>
+</body>
+</html>
